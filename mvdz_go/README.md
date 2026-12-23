@@ -1,36 +1,9 @@
 # mvdz_go
 
-MVDZ encoder and decoder in Go, standard library only. The encoder writes the same
-bytes as the Rust one.
+> MVDZ encoder and decoder in Go, standard library only
 
-## API
-
-```go
-import mvdz "github.com/vikpe/mvdz/mvdz_go"
-
-// one pass over any bytes, with a decode check per segment
-type Encoder struct{}
-func (encoder Encoder) Encode(output io.Writer, input io.Reader) error
-
-// streaming: implements io.Reader
-type Reader struct{ /* unexported fields */ }
-func NewReader(input io.Reader) (*Reader, error) // reads the header
-func (reader *Reader) Read(buffer []byte) (int, error)
-
-// the segment headers and the trailer, without decoding
-func ReadInfo(input io.ReadSeeker) (Info, error)
-type Info struct {
-    Size       uint64            // the sum of the segments' raw lengths
-    DurationMs uint64            // the sum of the segments' durations: claims, not checked
-    CRC32      uint32            // checked by decoding
-    SHA256     [sha256.Size]byte // a claim: not checked by decoding
-}
-
-var (
-    ErrNotMVDZ, ErrUnsupportedVersion, ErrCorrupt error // decoding
-    ErrInternal                                   error // encoding
-)
-```
+The encoder writes the same bytes as the Rust one. The format is
+[FORMAT.md](../FORMAT.md).
 
 ## Example
 
@@ -75,13 +48,41 @@ func check(err error) {
 }
 ```
 
-In memory: encode from a `bytes.Reader` into a `bytes.Buffer`, and decode with
-`io.ReadAll` on a `Reader` over a `bytes.Reader`. `ReadInfo` gives the size,
-duration, CRC-32 and SHA-256 without decoding.
+## API
 
-Errors are matched with `errors.Is`. Threads follow `GOMAXPROCS`, each holding one
-segment of at most 256 KiB and its models. `Reader` delivers a segment only after its
-CRC-32 is checked.
+```go
+import mvdz "github.com/vikpe/mvdz/mvdz_go"
+
+// one pass over any bytes, with a decode check per segment
+type Encoder struct{}
+func (encoder Encoder) Encode(output io.Writer, input io.Reader) error
+
+// streaming: implements io.Reader
+type Reader struct{ /* unexported fields */ }
+func NewReader(input io.Reader) (*Reader, error) // reads the header
+func (reader *Reader) Read(buffer []byte) (int, error)
+
+// the segment headers and the trailer, without decoding
+func ReadInfo(input io.ReadSeeker) (Info, error)
+type Info struct {
+    Size       uint64            // the sum of the segments' raw lengths
+    DurationMs uint64            // the sum of the segments' durations: claims, not checked
+    CRC32      uint32            // checked by decoding
+    SHA256     [sha256.Size]byte // a claim: not checked by decoding
+}
+
+var (
+    ErrNotMVDZ, ErrUnsupportedVersion, ErrCorrupt error // decoding
+    ErrInternal                                   error // encoding
+)
+```
+
+## Notes
+
+- **Corrupt input**: `Reader` delivers a segment only after its CRC-32 is checked, and
+  `io.EOF` only after the demo CRC-32 is. Match errors with `errors.Is`.
+- **Memory**: `GOMAXPROCS` threads, each holding one segment of at most 256 KiB and its
+  models.
 
 ## Tests
 
@@ -91,8 +92,7 @@ go vet ./...
 go test ./...
 ```
 
-The tests read the vectors of `../vectors`. `MVDZ_TEST_DATA=<directory>` adds round
-trips of its `sample/*.mvd`; `MVDZ_REFERENCE_CLI=<path to the Rust mvdz>` checks that
-both write the same file for every vector demo, damaged variants of them and every
-sample demo; `MVDZ_C_BENCH=<path to mvdz_c/mvdz_bench>` adds the C encoder to that
-comparison.
+- **Real demos**: `MVDZ_TEST_DATA=<directory>` adds round trips of its `sample/*.mvd`.
+- **Same bytes**: `MVDZ_REFERENCE_CLI=<the Rust mvdz>` compares the files of every
+  vector demo, damaged variants of them and every sample demo;
+  `MVDZ_C_BENCH=<mvdz_c/mvdz_bench>` adds the C encoder.

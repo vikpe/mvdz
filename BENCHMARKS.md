@@ -93,6 +93,8 @@ The largest peak of any of the 44 demos (the largest demo, 35.5 MB):
 | decompress, `-j 4` | 13.4 |
 
 The tool holds one segment of at most 256 KiB and its models per thread, not the demo.
+Decoding that demo with the general-purpose tools peaks at 1.8 MiB (gzip -9), 36.4 MiB
+(xz -9) and 11.6 MiB (zstd -19).
 
 ## Threads
 
